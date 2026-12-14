@@ -12,7 +12,7 @@ import joblib
 import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from skimage.color import rgb2hsv, rgb2lab
 from skimage.exposure import equalize_adapthist
 from skimage.feature import canny, graycomatrix, graycoprops, hog, local_binary_pattern
@@ -57,7 +57,7 @@ def muat_model():
 
 @st.cache_data(show_spinner=False)
 def buat_audio_tts_base64(teks=TEKS_PERINGATAN):
-    # Coba pakai pustaka gTTS jika terpasang
+    # Pakai gTTS jika terpasang
     try:
         from gtts import gTTS
         buf = io.BytesIO()
@@ -299,22 +299,38 @@ class StateKameraRealtime:
         with self.lock:
             return self.latest_result, self.version
 
-# Menggambar label status langsung di sudut kiri atas frame video
+def muat_font_badge(ukuran=18):
+    try:
+        return ImageFont.load_default(size=ukuran)
+    except TypeError:
+        return ImageFont.load_default()
+
+# Menggambar label status yang jelas di sudut kiri atas frame kamera
 def gambar_badge_frame(array_rgb, hasil):
     img = Image.fromarray(array_rgb)
     draw = ImageDraw.Draw(img, "RGBA")
+    tinggi = img.height
+    ukuran_font = max(16, int(tinggi * 0.038))
+    font = muat_font_badge(ukuran_font)
 
     if hasil is None:
         teks = "MEMINDAI..."
-        warna_bg = (15, 23, 42, 195)
+        warna_bg = (15, 23, 42, 200)
     else:
         persen = hasil["confidence"] * 100
         teks = f"{hasil['prediction']} ({persen:.1f}%)"
-        warna_bg = (220, 38, 38, 225) if hasil["is_messy"] else (22, 163, 74, 220)
+        warna_bg = (220, 38, 38, 228) if hasil["is_messy"] else (22, 163, 74, 224)
 
-    lebar_kotak = max(140, len(teks) * 8 + 26)
-    draw.rounded_rectangle((12, 12, 12 + lebar_kotak, 42), radius=10, fill=warna_bg)
-    draw.text((24, 21), teks, fill=(255, 255, 255, 255))
+    bbox = draw.textbbox((0, 0), teks, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    pad_x, pad_y = 14, 9
+    draw.rounded_rectangle(
+        (14, 14, 14 + tw + pad_x * 2, 14 + th + pad_y * 2),
+        radius=12,
+        fill=warna_bg,
+    )
+    draw.text((14 + pad_x, 14 + pad_y - 2), teks, fill=(255, 255, 255, 255), font=font)
     return np.asarray(img)
 
 def suntik_gaya_global():
@@ -322,69 +338,71 @@ def suntik_gaya_global():
         """
         <style>
           .block-container {
-            max-width: 720px !important;
-            padding-top: 1.5rem !important;
+            max-width: 820px !important;
+            padding-top: 1.4rem !important;
             padding-bottom: 3rem !important;
-            padding-left: clamp(16px, 5vw, 32px) !important;
-            padding-right: clamp(16px, 5vw, 32px) !important;
+            padding-left: clamp(16px, 5vw, 36px) !important;
+            padding-right: clamp(16px, 5vw, 36px) !important;
           }
 
-          .header-card {
+          /* Pastikan frame WebRTC dan video tampil penuh dan menonjol */
+          iframe[title*="streamlit_webrtc"] {
+            width: 100% !important;
+            border-radius: 14px !important;
+          }
+
+          .header-bar {
             background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
             color: #ffffff;
-            border-radius: 16px;
-            padding: 18px 20px;
-            margin-bottom: 14px;
-            box-shadow: 0 4px 14px rgba(15, 118, 110, 0.22);
+            border-radius: 14px;
+            padding: 15px 18px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
           }
 
           .header-title {
-            font-size: clamp(1.1rem, 3.2vw, 1.35rem);
+            font-size: clamp(1.05rem, 2.8vw, 1.28rem);
             font-weight: 700;
             margin: 0;
-            line-height: 1.3;
+            line-height: 1.25;
           }
 
           .header-sub {
-            font-size: 0.85rem;
-            opacity: 0.92;
-            margin: 5px 0 0 0;
-            line-height: 1.4;
+            font-size: 0.82rem;
+            opacity: 0.9;
+            margin: 3px 0 0 0;
           }
 
-          .header-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 12px;
-          }
-
-          .pill {
-            background: rgba(255, 255, 255, 0.17);
+          .model-pill {
+            background: rgba(255, 255, 255, 0.18);
             color: #ffffff;
-            padding: 4px 11px;
+            padding: 5px 12px;
             border-radius: 999px;
             font-size: 0.78rem;
+            white-space: nowrap;
           }
 
           .result-card {
-            background: #ffffff;
-            color: #0f172a;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
+            background: var(--secondary-background-color);
+            color: var(--text-color);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 14px;
             padding: 16px 18px;
-            margin-top: 10px;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+            margin-top: 12px;
           }
 
           .result-card.rapi {
-            background: #f0fdf4;
-            border-color: #bbf7d0;
+            background: rgba(22, 163, 74, 0.12);
+            border-color: rgba(22, 163, 74, 0.45);
           }
 
           .result-card.berantakan {
-            background: #fef2f2;
-            border-color: #fecaca;
+            background: rgba(220, 38, 38, 0.12);
+            border-color: rgba(220, 38, 38, 0.45);
           }
 
           .result-head {
@@ -392,28 +410,26 @@ def suntik_gaya_global():
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: baseline;
-            gap: 6px;
+            gap: 8px;
             margin-bottom: 10px;
           }
 
           .result-status {
-            font-size: 1.12rem;
+            font-size: 1.15rem;
             font-weight: 800;
-            color: #0f172a;
           }
 
-          .result-card.rapi .result-status { color: #16a34a; }
-          .result-card.berantakan .result-status { color: #dc2626; }
+          .result-card.rapi .result-status { color: #22c55e; }
+          .result-card.berantakan .result-status { color: #ef4444; }
 
           .result-meta {
             font-size: 0.8rem;
-            color: #64748b;
+            opacity: 0.75;
           }
 
           .prob-item {
             margin-top: 9px;
             font-size: 0.85rem;
-            color: #0f172a;
           }
 
           .prob-row {
@@ -425,7 +441,7 @@ def suntik_gaya_global():
           .bar-track {
             width: 100%;
             height: 10px;
-            background: rgba(148, 163, 184, 0.28);
+            background: rgba(148, 163, 184, 0.25);
             border-radius: 999px;
             overflow: hidden;
           }
@@ -435,8 +451,8 @@ def suntik_gaya_global():
             border-radius: 999px;
           }
 
-          .bar-fill.berantakan { background: #dc2626; }
-          .bar-fill.rapi { background: #16a34a; }
+          .bar-fill.berantakan { background: #ef4444; }
+          .bar-fill.rapi { background: #22c55e; }
         </style>
         """,
         unsafe_allow_html=True,
@@ -473,7 +489,7 @@ def tampilkan_popup_wa(notif_data):
             backdrop-filter: blur(10px);
             border-radius: 18px;
             padding: 13px 15px;
-            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.08);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.1);
             border: 1px solid rgba(148, 163, 184, 0.3);
             display: flex;
             align-items: center;
@@ -620,6 +636,10 @@ def tampilkan_kartu_hasil(hasil, sumber):
 # Inisialisasi session state
 if "cam_state" not in st.session_state:
     st.session_state.cam_state = StateKameraRealtime()
+if "interval_pilihan" not in st.session_state:
+    st.session_state.interval_pilihan = 2
+if "suara_aktif" not in st.session_state:
+    st.session_state.suara_aktif = True
 if "last_cam_version" not in st.session_state:
     st.session_state.last_cam_version = 0
 if "last_cam_label" not in st.session_state:
@@ -693,65 +713,28 @@ except FileNotFoundError as err:
 AUDIO_TTS_B64 = buat_audio_tts_base64(TEKS_PERINGATAN)
 NAMA_MODEL_AKTIF = str(PAKET_MODEL.get("model_name", type(PAKET_MODEL["model"]).__name__))
 
-# Header utama
+# Sinkronkan interval dari dropdown di bawah kamera sebelum kamera berjalan
+st.session_state.cam_state.set_interval(st.session_state.interval_pilihan)
+
+# Header ringkas
 st.markdown(
     f"""
-    <div class="header-card">
-      <h1 class="header-title">Pengujian Model Kerapian Sepatu</h1>
-      <p class="header-sub">Pemantauan kamera realtime dengan interval 1–6 detik atau unggah gambar langsung.</p>
-      <div class="header-pills">
-        <span class="pill">Model: <strong>{NAMA_MODEL_AKTIF}</strong></span>
-        <span class="pill">File: {PATH_MODEL_AKTIF.name}</span>
+    <div class="header-bar">
+      <div>
+        <h1 class="header-title">Monitoring Kerapian Sepatu</h1>
+        <p class="header-sub">Kamera realtime & upload gambar dengan notifikasi peringatan suara</p>
       </div>
+      <span class="model-pill">Model: <strong>{NAMA_MODEL_AKTIF}</strong></span>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# Kontrol suara dan tes notifikasi
-col_suara, col_tes = st.columns([1.4, 1])
-with col_suara:
-    suara_aktif = st.toggle("Peringatan Suara Otomatis (jika BERANTAKAN)", value=True)
-with col_tes:
-    if st.button("Tes Suara & Notif", use_container_width=True):
-        st.session_state.event_counter += 1
-        eid_tes = st.session_state.event_counter
-        tampilkan_popup_wa({
-            "id": eid_tes,
-            "is_messy": True,
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "message": f"{TEKS_PERINGATAN} (Tes)",
-        })
-        putar_audio_browser(
-            event_id=eid_tes,
-            putar_suara_peringatan=True,
-            bunyikan_nada=True,
-            audio_b64=AUDIO_TTS_B64,
-        )
-
-tab_kamera, tab_upload = st.tabs(["Kamera Realtime", "Upload File Gambar"])
+tab_kamera, tab_upload = st.tabs(["Kamera Realtime", "Upload Gambar"])
 
 with tab_kamera:
-    interval_detik = st.select_slider(
-        "Interval Pengambilan Gambar Kamera",
-        options=[1, 2, 3, 4, 5, 6],
-        value=2,
-        format_func=lambda x: f"{x} detik",
-    )
-    st.session_state.cam_state.set_interval(interval_detik)
-
+    # Area kamera menjadi highlight utama tepat di bagian atas
     if ADA_WEBRTC:
-        mode_kamera = st.radio(
-            "Mode Kamera",
-            ["Realtime Otomatis", "Ambil Foto Manual"],
-            horizontal=True,
-            label_visibility="collapsed",
-        )
-    else:
-        mode_kamera = "Ambil Foto Manual"
-        st.info("Untuk mode kamera realtime otomatis, pasang pustaka tambahan: pip install streamlit-webrtc av")
-
-    if mode_kamera == "Realtime Otomatis" and ADA_WEBRTC:
         cam_state = st.session_state.cam_state
         paket_lokal = PAKET_MODEL
 
@@ -775,21 +758,70 @@ with tab_kamera:
             rtc_configuration=rtc_config,
             video_frame_callback=callback_frame_kamera,
             media_stream_constraints={
-                "video": {"facingMode": {"ideal": "environment"}, "width": {"ideal": 640}, "height": {"ideal": 480}},
+                "video": {
+                    "facingMode": {"ideal": "environment"},
+                    "width": {"ideal": 1280},
+                    "height": {"ideal": 720},
+                },
                 "audio": False,
+            },
+            video_html_attrs={
+                "autoPlay": True,
+                "controls": False,
+                "muted": True,
+                "playsInline": True,
+                "style": {
+                    "width": "100%",
+                    "height": "auto",
+                    "borderRadius": "14px",
+                    "display": "block",
+                    "backgroundColor": "#0f172a",
+                },
             },
             async_processing=True,
         )
 
-        # Fragment untuk menyinkronkan hasil deteksi realtime ke kartu hasil, notif WA, dan suara
+        if not ctx.state.playing:
+            st.caption("Klik tombol START untuk membuka tampilan kamera penuh. Jika mengganti kamera lewat SELECT DEVICE, klik DONE lalu START.")
+
+        # Kontrol diletakkan rapi di bawah kamera (Dropdown Interval + Suara + Tes Suara)
+        col_interval, col_suara, col_tes = st.columns([1.3, 1.1, 0.9], vertical_alignment="bottom")
+        with col_interval:
+            interval_detik = st.selectbox(
+                "Interval Deteksi",
+                options=[1, 2, 3, 4, 5, 6],
+                format_func=lambda x: f"Setiap {x} detik",
+                key="interval_pilihan",
+            )
+            st.session_state.cam_state.set_interval(interval_detik)
+        with col_suara:
+            suara_aktif = st.toggle("Suara Peringatan", key="suara_aktif")
+        with col_tes:
+            if st.button("Tes Suara", use_container_width=True):
+                st.session_state.event_counter += 1
+                eid_tes = st.session_state.event_counter
+                tampilkan_popup_wa({
+                    "id": eid_tes,
+                    "is_messy": True,
+                    "time": datetime.now().strftime("%H:%M:%S"),
+                    "message": f"{TEKS_PERINGATAN} (Tes)",
+                })
+                putar_audio_browser(
+                    event_id=eid_tes,
+                    putar_suara_peringatan=True,
+                    bunyikan_nada=True,
+                    audio_b64=AUDIO_TTS_B64,
+                )
+
+        # Fragment untuk memperbarui kartu hasil, popup notif, dan suara secara otomatis
         def pantau_hasil_realtime():
             hasil_cam, versi = cam_state.get_result()
             if hasil_cam is not None:
                 st.session_state.latest_result = hasil_cam
-                st.session_state.latest_source = f"Kamera Realtime ({interval_detik} dtk)"
+                st.session_state.latest_source = f"Kamera Realtime ({st.session_state.interval_pilihan} dtk)"
                 if versi != st.session_state.last_cam_version:
                     st.session_state.last_cam_version = versi
-                    picu_notifikasi_dan_suara(hasil_cam, suara_aktif, AUDIO_TTS_B64, paksa=False)
+                    picu_notifikasi_dan_suara(hasil_cam, st.session_state.suara_aktif, AUDIO_TTS_B64, paksa=False)
             tampilkan_kartu_hasil(st.session_state.latest_result, st.session_state.latest_source)
 
         if ctx.state.playing:
@@ -799,23 +831,51 @@ with tab_kamera:
                 pantau_hasil_realtime()
         else:
             tampilkan_kartu_hasil(st.session_state.latest_result, st.session_state.latest_source)
+
+        with st.expander("Kamera realtime bermasalah? Pakai mode foto manual"):
+            foto_cadangan = st.camera_input("Ambil foto manual", key="cam_fallback")
+            if foto_cadangan is not None:
+                bytes_foto = foto_cadangan.getvalue()
+                sig_foto = (foto_cadangan.name, len(bytes_foto))
+                hasil_fb = prediksi_citra_pil(Image.open(io.BytesIO(bytes_foto)), PAKET_MODEL)
+                st.session_state.latest_result = hasil_fb
+                st.session_state.latest_source = "Kamera Manual"
+                if sig_foto != st.session_state.last_snap_sig:
+                    st.session_state.last_snap_sig = sig_foto
+                    picu_notifikasi_dan_suara(hasil_fb, st.session_state.suara_aktif, AUDIO_TTS_B64, paksa=True)
+                tampilkan_kartu_hasil(hasil_fb, "Kamera Manual")
     else:
-        foto_kamera = st.camera_input("Arahkan kamera ke area sepatu lalu tekan tombol ambil foto")
+        st.info("Pasang streamlit-webrtc dan av untuk mode kamera realtime otomatis (pip install streamlit-webrtc av).")
+        foto_kamera = st.camera_input("Ambil foto area sepatu")
+        col_suara_fb, col_tes_fb = st.columns([1.4, 1], vertical_alignment="bottom")
+        with col_suara_fb:
+            suara_aktif = st.toggle("Suara Peringatan", key="suara_aktif")
+        with col_tes_fb:
+            if st.button("Tes Suara", use_container_width=True):
+                st.session_state.event_counter += 1
+                eid_tes = st.session_state.event_counter
+                tampilkan_popup_wa({
+                    "id": eid_tes,
+                    "is_messy": True,
+                    "time": datetime.now().strftime("%H:%M:%S"),
+                    "message": f"{TEKS_PERINGATAN} (Tes)",
+                })
+                putar_audio_browser(eid_tes, True, True, AUDIO_TTS_B64)
+
         if foto_kamera is not None:
             bytes_foto = foto_kamera.getvalue()
             sig_foto = (foto_kamera.name, len(bytes_foto))
-            img_cam = Image.open(io.BytesIO(bytes_foto))
-            hasil_cam = prediksi_citra_pil(img_cam, PAKET_MODEL)
+            hasil_cam = prediksi_citra_pil(Image.open(io.BytesIO(bytes_foto)), PAKET_MODEL)
             st.session_state.latest_result = hasil_cam
             st.session_state.latest_source = "Kamera Manual"
             if sig_foto != st.session_state.last_snap_sig:
                 st.session_state.last_snap_sig = sig_foto
-                picu_notifikasi_dan_suara(hasil_cam, suara_aktif, AUDIO_TTS_B64, paksa=True)
+                picu_notifikasi_dan_suara(hasil_cam, st.session_state.suara_aktif, AUDIO_TTS_B64, paksa=True)
         tampilkan_kartu_hasil(st.session_state.latest_result, st.session_state.latest_source)
 
 with tab_upload:
     file_upload = st.file_uploader(
-        "Pilih foto sepatu (JPG, JPEG, PNG)",
+        "Pilih atau seret foto sepatu (JPG, JPEG, PNG)",
         type=["jpg", "jpeg", "png"],
     )
     if file_upload is not None:
@@ -823,14 +883,30 @@ with tab_upload:
         img_upload = ImageOps.exif_transpose(Image.open(io.BytesIO(raw_upload))).convert("RGB")
         st.image(img_upload, caption=file_upload.name, use_container_width=True)
 
+        col_up1, col_up2 = st.columns([1.4, 1])
+        with col_up1:
+            tombol_ulang = st.button("Deteksi Ulang", use_container_width=True)
+        with col_up2:
+            tombol_tes_up = st.button("Tes Suara", key="tes_suara_upload", use_container_width=True)
+
+        if tombol_tes_up:
+            st.session_state.event_counter += 1
+            eid_tes = st.session_state.event_counter
+            tampilkan_popup_wa({
+                "id": eid_tes,
+                "is_messy": True,
+                "time": datetime.now().strftime("%H:%M:%S"),
+                "message": f"{TEKS_PERINGATAN} (Tes)",
+            })
+            putar_audio_browser(eid_tes, True, True, AUDIO_TTS_B64)
+
         sig_upload = (file_upload.name, len(raw_upload))
-        tombol_ulang = st.button("Deteksi Ulang", use_container_width=True)
         if sig_upload != st.session_state.last_upload_sig or tombol_ulang:
             hasil_up = prediksi_citra_pil(img_upload, PAKET_MODEL)
             st.session_state.latest_result = hasil_up
             st.session_state.latest_source = f"Upload ({file_upload.name})"
             st.session_state.last_upload_sig = sig_upload
-            picu_notifikasi_dan_suara(hasil_up, suara_aktif, AUDIO_TTS_B64, paksa=True)
+            picu_notifikasi_dan_suara(hasil_up, st.session_state.suara_aktif, AUDIO_TTS_B64, paksa=True)
 
         tampilkan_kartu_hasil(st.session_state.latest_result, st.session_state.latest_source)
     else:
