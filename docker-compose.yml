@@ -1,0 +1,9 @@
+services:
+  klasifikasi-citra:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: klasifikasi-citra
+    ports:
+      - "8067:8501"
+    restart: unless-stopped

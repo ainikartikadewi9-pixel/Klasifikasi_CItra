@@ -1,0 +1,10 @@
+.git
+.gitignore
+.vscode
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.streamlit/secrets.toml
+*.log
