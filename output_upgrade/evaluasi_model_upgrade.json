@@ -1,0 +1,62 @@
+{
+  "evaluation": "5-fold StratifiedGroupKFold (train: asli + horizontal flip; validasi: murni foto asli)",
+  "n_original_images": 180,
+  "n_total_training_rows": 360,
+  "n_active_features": 161,
+  "class_distribution_original": {
+    "BERANTAKAN": 96,
+    "RAPI": 84
+  },
+  "n_capture_groups": 7,
+  "selected_model": "XGBoost",
+  "selected_params": {
+    "n_estimators": 200,
+    "learning_rate": 0.08,
+    "max_depth": 3,
+    "k_features": 50
+  },
+  "cross_validated_accuracy": 0.7555555555555555,
+  "cross_validated_macro_f1": 0.7518486025817772,
+  "cross_validated_roc_auc": 0.7890625,
+  "confusion_matrix_labels": [
+    "BERANTAKAN",
+    "RAPI"
+  ],
+  "confusion_matrix": [
+    [
+      79,
+      17
+    ],
+    [
+      27,
+      57
+    ]
+  ],
+  "classification_report": {
+    "BERANTAKAN": {
+      "precision": 0.7452830188679245,
+      "recall": 0.8229166666666666,
+      "f1-score": 0.7821782178217822,
+      "support": 96.0
+    },
+    "RAPI": {
+      "precision": 0.7702702702702703,
+      "recall": 0.6785714285714286,
+      "f1-score": 0.7215189873417721,
+      "support": 84.0
+    },
+    "accuracy": 0.7555555555555555,
+    "macro avg": {
+      "precision": 0.7577766445690974,
+      "recall": 0.7507440476190477,
+      "f1-score": 0.7518486025817772,
+      "support": 180.0
+    },
+    "weighted avg": {
+      "precision": 0.7569437361890192,
+      "recall": 0.7555555555555555,
+      "f1-score": 0.7538705769311109,
+      "support": 180.0
+    }
+  }
+}
